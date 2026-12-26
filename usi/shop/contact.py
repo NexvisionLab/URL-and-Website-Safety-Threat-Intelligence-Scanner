@@ -62,6 +62,21 @@ SEALS = {
 }
 
 
+# An amount next to a currency sign or code, either way round, or a buy button: the page sells something.
+_SELLS_RE = re.compile(
+    r"(?i)(?:[$£€¥₹₩฿₫₱]|\b(?:usd|eur|gbp|sgd|myr|rm|idr|rp|thb|php|vnd|inr|rs\.?|aud|cad|chf|sek|nok|dkk|pln|try|aed|sar))\s?\d"
+    r"|\d\s?(?:[$£€¥₹₩฿₫₱]|(?:usd|eur|gbp|sgd|myr|idr|thb|php|vnd|inr|aud|cad|chf|sek|nok|dkk|kr|zł|pln|try|aed|sar)\b)"
+    r"|\badd to (?:cart|bag|basket)\b|\bbuy now\b|\bin den warenkorb\b|\bajouter au panier\b|\bañadir al carrito\b")
+ESTABLISHED_DAYS = 3650
+
+
+def is_gateway(page: Page, age_days: "int | None", platform: "str | None", payments: dict) -> bool:
+    """A long-established address whose front page sells nothing: a retailer's page for choosing a country, say
+    www.ikea.com. The contact details are on the country shops, so their absence here is not a warning."""
+    return (age_days is not None and age_days >= ESTABLISHED_DAYS and not platform and not any(payments.values())
+            and not _SELLS_RE.search(page.text))
+
+
 def find_contacts(pages: "list[Page]") -> dict:
     emails, phones, addresses = set(), set(), set()
     for page in pages:
@@ -89,12 +104,19 @@ def find_contacts(pages: "list[Page]") -> dict:
     return {"emails": sorted(emails)[:10], "phones": sorted(phones)[:10], "addresses": sorted(addresses)[:5]}
 
 
-def contact_signals(contacts: dict, footer_seen: bool = True) -> "list[Signal]":
+def contact_signals(contacts: dict, footer_seen: bool = True, gateway: bool = False) -> "list[Signal]":
     """`footer_seen`: whether the front page showed any contact, about or policy link at all. Many shops
     load their whole footer by script; if none of those links came through, missing contact details
     most likely weren't rendered rather than absent, so that is only noted, not weighed as a warning."""
     emails, phones, addresses = contacts["emails"], contacts["phones"], contacts["addresses"]
     if not (emails or phones or addresses):
+        if gateway:
+            return [Signal(
+                source=IDENTITY, code="shop_contact_not_found", severity=Severity.LOW,
+                message=("This front page doesn't sell anything itself and shows no contact details. "
+                         "Open the shop for your country and look for them there before buying."),
+                evidence=contacts,
+            )]
         if not footer_seen:
             return [Signal(
                 source=IDENTITY, code="shop_contact_not_found", severity=Severity.LOW,

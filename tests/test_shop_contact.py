@@ -79,3 +79,23 @@ def test_unlinked_seal_is_flagged_and_linked_seal_is_not():
 def test_casetrust_mention_points_to_the_directory():
     sig = contact.seal_signals(page(text="We are CaseTrust accredited", html="<p>We are CaseTrust accredited</p>"))
     assert codes(sig) == ["shop_mentions_casetrust"] and sig[0].severity == Severity.INFO
+
+
+NO_PAYMENT = {"reversible": [], "transfer": [], "irreversible": []}
+
+
+def test_established_front_page_that_sells_nothing_is_only_a_note():
+    chooser = page(text="Welcome. Choose your country or region to start shopping. Germany France Singapore Japan")
+    assert contact.is_gateway(chooser, 11473, None, NO_PAYMENT)
+    sig = contact.contact_signals(contact.find_contacts([chooser]), gateway=True)
+    assert codes(sig) == ["shop_contact_not_found"] and sig[0].severity == Severity.LOW
+
+
+def test_a_page_that_sells_or_is_young_is_not_a_gateway():
+    chooser = page(text="Choose your country or region")
+    assert not contact.is_gateway(chooser, 400, None, NO_PAYMENT)
+    assert not contact.is_gateway(chooser, None, None, NO_PAYMENT)
+    assert not contact.is_gateway(chooser, 11473, "shopify", NO_PAYMENT)
+    assert not contact.is_gateway(chooser, 11473, None, {**NO_PAYMENT, "transfer": ["bank transfer"]})
+    for text in ("Trainers $49.99", "Sofa 199 €", "Lamp S$ 20", "Chair 1.299 kr", "Rp 150.000", "RM 89", "Add to cart", "In den Warenkorb"):
+        assert not contact.is_gateway(page(text=text), 11473, None, NO_PAYMENT), text
