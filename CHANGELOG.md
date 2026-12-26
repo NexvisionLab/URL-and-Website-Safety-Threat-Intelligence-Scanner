@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+- Shop analyzer: missing contact details are only a note when the front page sells nothing and the address is at least
+  10 years old, such as a retailer's page for choosing a country. www.ikea.com was rated Elevated for this alone.
+
 ### Added
 - Network matching for the shop analyzer (`usi/shop/fingerprint.py`):
   - **Fingerprints:** tracking accounts, the Shopify store name, contact email and phone, UEN, and the

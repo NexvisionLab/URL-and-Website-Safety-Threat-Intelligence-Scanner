@@ -144,7 +144,8 @@ def _page_checks(main: pages.Page, host: str, fetcher: pages.Fetcher, pool: Thre
             message="The shop's front page is too large to read in full, so missing contact details or policies aren't counted.",
         ))
     elif readable:
-        signals += contact.contact_signals(contacts, footer_seen=bool(links_by_kind) and not rendered)
+        signals += contact.contact_signals(contacts, footer_seen=bool(links_by_kind) and not rendered,
+                                           gateway=contact.is_gateway(main, age_days, platform, found))
         signals += contact.policy_signals(links_by_kind)
     else:
         signals.append(Signal(
